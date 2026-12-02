@@ -91,8 +91,10 @@ def pass_epoch(
     logger = Logger(mode, length=len(loader), calculate_mean=show_running)
     loss = 0
     metrics = {}
+    n_batches = 0
 
     for i_batch, (x, y) in enumerate(loader):
+        n_batches += 1
         x = x.to(device)
         y = y.to(device)
         y_pred = model(x)
@@ -122,11 +124,14 @@ def pass_epoch(
         else:
             logger(loss_batch, metrics_batch, i_batch)
     
-    if model.training and scheduler is not None:
+    if model.training and scheduler is not None and n_batches > 0:
         scheduler.step()
 
-    loss = loss / (i_batch + 1)
-    metrics = {k: v / (i_batch + 1) for k, v in metrics.items()}
+    if n_batches > 0:
+        loss = loss / n_batches
+        metrics = {k: v / n_batches for k, v in metrics.items()}
+    else:
+        loss = torch.tensor(0.0)
             
     if writer is not None and not model.training:
         writer.add_scalars('loss', {mode: loss.detach()}, writer.iteration)
